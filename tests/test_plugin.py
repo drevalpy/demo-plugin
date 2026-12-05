@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 from drevalpy import ModelSpec
 from drevalpy.plugin import Accelerator, CurveQuality, ModelResult, save_png
-from drevalpy.registry import splitter
-from drevalpy.testing import FEATURIZER_CHECKS, PREDICTOR_CHECKS, build_synthetic_batch, check_plugin
-from drevalpy.types.results import RunResult
+from drevalpy.registry.splitter import splitter_registry
+from drevalpy.testing import FEATURIZER_CHECKS, PREDICTOR_CHECKS, build_synthetic_input, check_plugin
+from drevalpy.types.results import RunIdentity, RunResult
 
 from drevalpy_demo_plugin.featurizers import AtomCounts, TopVarianceGenes, count_atoms
 from drevalpy_demo_plugin.plots import PredictionScatter
@@ -51,12 +51,12 @@ def test_atom_counts_read_aromatic_and_bracket_atoms():
 
 @pytest.mark.parametrize("check", PREDICTOR_CHECKS)
 def test_predictor_conforms(check, dataset):
-    check(Ridge, build_synthetic_batch(dataset, sample_block_names=("gene_expression",)))
+    check(Ridge, build_synthetic_input(dataset, sample_block_names=("gene_expression",)))
 
 
 def test_splitter_tests_every_sample_once(dataset):
     # Resolving through the registry runs drevalpy's leakage check on every fold.
-    folds = splitter.get("DEMO_LSO")(dataset, n_splits=3, quality=CurveQuality.default())
+    folds = splitter_registry.get("DEMO_LSO")(dataset, n_splits=3, quality=CurveQuality())
     tested = np.sum([fold.test.mask.any(axis=1) for fold in folds], axis=0)
     assert len(folds) == 3
     assert set(tested) <= {0, 1}
@@ -65,22 +65,18 @@ def test_splitter_tests_every_sample_once(dataset):
 def test_plot_draws_a_model_result(tmp_path):
     rng = np.random.default_rng(0)
     run = RunResult(
-        model_name="demo",
-        dataset_name="SYNTHETIC",
-        fold_index=0,
+        identity=RunIdentity(model_name="demo", dataset_name="SYNTHETIC", split_mode="LSO", fold_index=0),
         predictions=rng.normal(size=16),
         ground_truth=rng.normal(size=16),
         sample_ids=np.array([f"S{index}" for index in range(16)]),
         drug_ids=np.array(["D"] * 16),
     )
-    result = ModelResult(model_name="demo", dataset_name="SYNTHETIC", runs=[run])
+    result = ModelResult([run])
     save_png(PredictionScatter(), result, tmp_path / "scatter.png")
     assert (tmp_path / "scatter.png").stat().st_size > 0
 
 
 def test_preset_runs_end_to_end_on_the_plugin_splitter(dataset):
-    result = drevalpy.run(
-        [ModelSpec.from_name("DemoModel")], dataset, "DEMO_LSO", hyperparameter_tuning=False, on_error="raise"
-    )
-    assert result.model_names == ["DemoModel"]
+    result = drevalpy.experiment([ModelSpec.from_name("DemoModel")], dataset, "DEMO_LSO", tuning=None, on_error="raise")
+    assert [model.model_name for model in result.models] == ["DemoModel"]
     assert len(result.models[0].runs) == 5

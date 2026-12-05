@@ -4,10 +4,10 @@ version = "0.1.0"
 description = "Minimal DrEvalPy plugin with one example of each thing a plugin can provide"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11,<3.15"
 dependencies = [
-    # drevalpy 2.0 is not on PyPI yet; replace with "drevalpy>=2" once it is.
-    "drevalpy @ git+https://github.com/daisybio/drevalpy@v2-13-docs-reference",
+    # drevalpy 2.0 is not on PyPI yet: this tracks the v2 branch until it is; then replace it with "drevalpy>=2".
+    "drevalpy @ git+https://github.com/daisybio/drevalpy@v2",
     "matplotlib",
     "numpy>=1.20",
 ]

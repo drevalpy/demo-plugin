@@ -12,7 +12,7 @@ import numpy as np
 from drevalpy.plugin import ModelResult, Plot, register_visualization
 
 
-@register_visualization("demoScatter", "Predicted against observed response, pooled over a model's folds.")
+@register_visualization("demoScatter", description="Predicted against observed response, pooled over a model's folds.")
 class PredictionScatter(Plot):
     """Scatter every test prediction of one model against its observed value."""
 

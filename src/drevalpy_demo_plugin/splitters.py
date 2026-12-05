@@ -8,12 +8,12 @@ every fold for a sample that is in both train and test, so a bug cannot inflate 
 from __future__ import annotations
 
 import numpy as np
-from drevalpy.plugin import CurveQuality, Dataset, Fold, PairMask, observed_mask, register_splitter
+from drevalpy.plugin import CurveQuality, Dataset, Fold, SelectionMask, observed_mask, register_splitter
 
 
 @register_splitter(
     "DEMO_LSO",
-    "Leave-Sample-Out: sample i is tested in fold i mod n_splits, so folds follow the dataset order",
+    description="Leave-Sample-Out: sample i is tested in fold i mod n_splits, so folds follow the dataset order",
     validation="LSO",
 )
 def round_robin(
@@ -46,9 +46,9 @@ def round_robin(
         n_val = max(1, round(validation_ratio * len(rest)))
         folds.append(
             Fold(
-                train=PairMask(_rows(usable, rest[n_val:])),
-                val=PairMask(_rows(usable, rest[:n_val])),
-                test=PairMask(_rows(usable, test)),
+                train=SelectionMask(_rows(usable, rest[n_val:])),
+                val=SelectionMask(_rows(usable, rest[:n_val])),
+                test=SelectionMask(_rows(usable, test)),
             )
         )
     return folds

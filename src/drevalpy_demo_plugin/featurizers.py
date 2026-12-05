@@ -16,11 +16,12 @@ from typing import Any, ClassVar, Self
 import numpy as np
 from drevalpy.plugin import (
     Accelerator,
-    BlockSpec,
     FeatureFormat,
     FeatureSource,
     Featurizer,
-    FeaturizerResult,
+    FeaturizerOutput,
+    FitEntities,
+    NotFittedError,
     Side,
     dense_result,
     register_featurizer,
@@ -59,39 +60,31 @@ class TopVarianceGenes(Featurizer):
         """
         return {"n_genes": {"type": "int", "low": 10, "high": 1000, "default": 100}}
 
-    def fit(
-        self,
-        source: FeatureSource,
-        train_ids: np.ndarray,
-        *,
-        train_pair_ids: np.ndarray | None = None,
-        es_pair_ids: np.ndarray | None = None,
-    ) -> Self:
-        """Pick the genes with the highest variance across *train_ids*.
+    def fit(self, source: FeatureSource, entities: FitEntities) -> Self:
+        """Pick the genes with the highest variance across the training samples.
 
         Returns:
             This featurizer, fitted.
         """
-        _ = train_pair_ids, es_pair_ids
         names = np.asarray(source.feature_names(VIEW))
-        variance = np.asarray(source.view(VIEW, train_ids)).var(axis=0)
+        variance = np.asarray(source.view(VIEW, entities.train)).var(axis=0)
         # A stable sort keeps the choice independent of ties' positions in the view.
         keep = np.sort(np.argsort(-variance, kind="stable")[: self.n_genes])
         self._genes = tuple(names[keep])
         return self
 
-    def transform(self, source: FeatureSource, ids: np.ndarray) -> FeaturizerResult:
+    def transform(self, source: FeatureSource, ids: np.ndarray) -> FeaturizerOutput:
         """Return the selected genes of *ids* as one numeric block named after the view.
 
         Returns:
             The features of *ids*, in the order of *ids*.
 
         Raises:
-            RuntimeError: If the featurizer is not fitted.
+            NotFittedError: If the featurizer is not fitted.
         """
         if self._genes is None:
             msg = "demoTopGenes must be fitted before transforming"
-            raise RuntimeError(msg)
+            raise NotFittedError(msg)
         return dense_result(ids, VIEW, view_matrix(source, VIEW, ids, self._genes), self._genes)
 
 
@@ -130,16 +123,16 @@ class AtomCounts(Featurizer):
         self._elements: tuple[str, ...] | None = None
 
     @classmethod
-    def output_blocks(cls, config: Mapping[str, Any]) -> tuple[BlockSpec, ...]:
+    def output_blocks(cls, config: Mapping[str, Any]) -> dict[str, FeatureFormat]:
         """Declare the one numeric block.
 
         The default derives the block from the view a featurizer reads; this one reads none.
 
         Returns:
-            The blocks ``transform`` emits.
+            The format of each block ``transform`` emits, by block name.
         """
         _ = config
-        return (BlockSpec(ATOM_COUNTS, FeatureFormat.NUMERIC_MATRIX),)
+        return {ATOM_COUNTS: FeatureFormat.NUMERIC_MATRIX}
 
     def valid_mask(self, source: FeatureSource, ids: np.ndarray) -> np.ndarray:
         """Mark the drugs that have a SMILES; drevalpy leaves the others out of fit and transform.
@@ -148,40 +141,32 @@ class AtomCounts(Featurizer):
             One boolean per ID.
         """
         smiles = source.smiles(ids)
-        return np.zeros(len(ids), dtype=bool) if smiles is None else smiles.notna().to_numpy()
+        return np.zeros(len(ids), dtype=bool) if smiles is None else np.array([isinstance(s, str) for s in smiles])
 
-    def fit(
-        self,
-        source: FeatureSource,
-        train_ids: np.ndarray,
-        *,
-        train_pair_ids: np.ndarray | None = None,
-        es_pair_ids: np.ndarray | None = None,
-    ) -> Self:
+    def fit(self, source: FeatureSource, entities: FitEntities) -> Self:
         """Collect the elements that occur in the training drugs; they become the columns.
 
         Returns:
             This featurizer, fitted.
         """
-        _ = train_pair_ids, es_pair_ids
         seen: set[str] = set()
-        for smiles in _smiles(source, train_ids):
+        for smiles in _smiles(source, entities.train):
             seen.update(count_atoms(smiles))
         self._elements = tuple(sorted(seen))
         return self
 
-    def transform(self, source: FeatureSource, ids: np.ndarray) -> FeaturizerResult:
+    def transform(self, source: FeatureSource, ids: np.ndarray) -> FeaturizerOutput:
         """Return the atom counts of *ids*, one column per element seen in training.
 
         Returns:
             The features of *ids*, in the order of *ids*.
 
         Raises:
-            RuntimeError: If the featurizer is not fitted.
+            NotFittedError: If the featurizer is not fitted.
         """
         if self._elements is None:
             msg = "demoAtomCounts must be fitted before transforming"
-            raise RuntimeError(msg)
+            raise NotFittedError(msg)
         counts = [count_atoms(smiles) for smiles in _smiles(source, ids)]
         matrix = np.array([[row[element] for element in self._elements] for row in counts], dtype=float)
         return dense_result(ids, ATOM_COUNTS, matrix.reshape(len(ids), len(self._elements)), self._elements)

@@ -23,7 +23,7 @@ class Ridge(MatrixPredictor):
 
     @classmethod
     def get_hyperparameter_space(cls) -> dict[str, dict[str, Any]]:
-        """Declare ``penalty``; HPO draws it on a log scale.
+        """Declare ``penalty``; tuning draws it on a log scale.
 
         Returns:
             The search space; the values in effect are in ``self._hyperparameters``.

@@ -750,7 +750,7 @@ wheels = [
 [[package]]
 name = "drevalpy"
 version = "2.0.0"
-source = { git = "https://github.com/daisybio/drevalpy?rev=v2#46e6a9d332a5d0b39090ea08eec0c778707d3221" }
+source = { git = "https://github.com/daisybio/drevalpy?rev=v2#02be7e09aa5e5be8f1e9139d799b2873e5c6dacc" }
 dependencies = [
     { name = "anndata", version = "0.12.19", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "anndata", version = "0.13.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },

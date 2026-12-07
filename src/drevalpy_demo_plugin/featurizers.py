@@ -55,10 +55,14 @@ class TopVarianceGenes(Featurizer):
     def get_hyperparameter_space(cls) -> dict[str, dict[str, Any]]:
         """Declare ``n_genes``; the ``default`` is used when nothing is tuned.
 
+        Tuning a multi-drug model searches the whole range. Tuning a single-drug model tries only
+        the values of the ``grid`` (and the default), so the drugs share a few featurizer fits
+        instead of one each; a numeric featurizer entry without a grid stays at its default there.
+
         Returns:
             The search space, one entry per ``__init__`` keyword.
         """
-        return {"n_genes": {"type": "int", "low": 10, "high": 1000, "default": 100}}
+        return {"n_genes": {"type": "int", "low": 10, "high": 1000, "default": 100, "grid": [50, 100, 200]}}
 
     def fit(self, source: FeatureSource, entities: FitEntities) -> Self:
         """Pick the genes with the highest variance across the training samples.
